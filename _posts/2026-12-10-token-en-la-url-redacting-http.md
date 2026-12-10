@@ -20,7 +20,7 @@ La credencial vivía en el almacén seguro de SAP. El flujo podía obtenerla en 
 
 La primera solución fue un adapter receptor hecho para esa integración. La consulta funcionó y el marcador desapareció del log. ¿Iba a escribir otro adapter cada vez que a alguien se le ocurriera llamar a su credencial `api_key` en vez de `token`? Además, un documento de identidad puede venir en el JSON de un POST sin haber pasado jamás por un almacén de secretos. Para quien está mirando el log, da lo mismo de dónde salió.
 
-Ahí me acordé de Rails. Ya en la guía de Rails 3 se podía agregar `:password` a `config.filter_parameters`. El usuario seguía pudiendo iniciar sesión y en el log aparecía `[FILTERED]`. Yo quería poder escribir una lista así en el canal de SAP y olvidarme del asunto. [Logging en la guía de seguridad de Rails 3](https://guides.rubyonrails.org/v3.0/security.html#logging)
+Ahí me acordé de Rails. Ya en la guía de Rails 3 se podía agregar `:password` a `config.filter_parameters`. El usuario seguía pudiendo iniciar sesión y en el log aparecía `[FILTERED]`. Yo quería poder escribir una lista así en el canal de SAP y olvidarme del asunto. [Filtrado de logs en la guía de seguridad de Rails](https://edgeguides.rubyonrails.org/security.html#log-filtering)
 
 ## Estuve a punto de escribir una regex
 
