@@ -1,0 +1,64 @@
+# Rebuilding my 2026-12-17 package on Omarchy x86_64
+# Save this file as PKGBUILD in an empty directory. Read it before building.
+# Requirements: base-devel, recent Git with clone --revision, and the cached
+# Omarchy package below. Only its API docs and introspection data are reused.
+# Run the following commands as a normal user in that directory.
+#
+# git clone --depth 1 --revision=fa2892d9f854a811b1f160c832831858469a01fc https://gitlab.freedesktop.org/ggiesen/libfprint.git libfprint
+# git clone --depth 1 --revision=687c5ea51392582d5bcb1e4fa86eea0832a50c5f https://gitlab.freedesktop.org/ggiesen/libfprint-validity-data.git validity-data
+# git -C libfprint archive --prefix=libfprint/ HEAD > libfprint.tar
+# git -C validity-data archive --prefix=validity-data/ HEAD > validity-data.tar
+# cp '/var/cache/pacman/pkg/libfprint-git-1:1.94.100.r10.g6f9479c-7-x86_64.pkg.tar.zst' stock.pkg.tar.zst
+# makepkg -s
+#
+# Check the results and review the package replacement before accepting it.
+# sudo pacman -U ./libfprint-validity-t480s-1.94.100.validity20261217-1-x86_64.pkg.tar.zst
+# Wait for an already running fprintd to exit before checking the new library.
+# pacman -Qo /usr/lib/libfprint-2.so.2
+# fprintd-list "$USER"
+# fprintd-verify -f any
+#
+# This local package needs manual updates. See the driver proposal below.
+pkgname=libfprint-validity-t480s
+pkgver=1.94.100.validity20261217
+pkgrel=1
+pkgdesc='libfprint with native Validity VCSFW support (MR 626, fa2892d) and sensor data (687c5ea)'
+arch=(x86_64)
+url='https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/626'
+license=(LGPL-2.1-or-later MIT)
+groups=(fprint)
+depends=(gcc-libs glib2 glibc libgudev libgusb openssl pixman)
+makedepends=(meson glib2-devel python systemd cairo)
+provides=('libfprint=1.94.100' libfprint-2.so)
+conflicts=(libfprint libfprint-git)
+options=(!debug)
+source=(libfprint.tar validity-data.tar stock.pkg.tar.zst)
+noextract=(stock.pkg.tar.zst)
+sha256sums=(
+  e73ba40fc58d4f987866c78bbe476f6f817b93434f287b120d38a0043e2a51f2
+  85e744af4614fe455da969c80e06654062844be486b9204d18512cd748326b16
+  f6467b70c96ffab3411b388c85abdef1252e3d94554ec41df2d3ebf15ab27c85
+)
+
+build() {
+  arch-meson libfprint build -Ddrivers=all -Dinstalled-tests=false \
+    -Ddoc=false -Dintrospection=false -Dudev_rules=enabled -Dudev_hwdb=enabled
+  meson compile -C build -j4
+  build/libfprint/fprint-list-udev-hwdb > libfprint/data/autosuspend.hwdb
+  make -C validity-data generate
+}
+
+check() {
+  meson test -C build --suite unit-tests --print-errorlogs
+  make -C validity-data verify
+  grep -i -B 12 'usb:v06CBp009A' libfprint/data/autosuspend.hwdb | grep -qi 'driver validity'
+}
+
+package() {
+  # Retain the distro's introspection files and API documentation.
+  bsdtar -xf "$srcdir/stock.pkg.tar.zst" -C "$pkgdir" \
+    usr/lib/girepository-1.0 usr/share/gir-1.0 usr/share/gtk-doc
+  meson install --no-rebuild -C build --destdir "$pkgdir"
+  make -C validity-data install DESTDIR="$pkgdir"
+  install -Dm644 validity-data/LICENSE "$pkgdir/usr/share/licenses/$pkgname/validity-data.LICENSE"
+}
